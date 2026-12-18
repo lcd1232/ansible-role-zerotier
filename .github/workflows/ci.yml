@@ -59,6 +59,10 @@ jobs:
         run: |
           ansible-playbook molecule/default/test-playbook.yml
 
+      - name: Run ZTNET API test playbook
+        run: |
+          ansible-playbook molecule/default/test-ztnet-api.yml
+
       - name: Run syntax check
         run: |
           cd ../
