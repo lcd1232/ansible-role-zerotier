@@ -1,0 +1,75 @@
+---
+# Runs tasks/authorize_node.yml against mock_ztnet.py, a stand-in for the
+# ZTNET >= 0.8 REST API, which answers 308 to any path ending with "/".
+- name: Test ZTNET member authorization against a ZTNET 0.8 style API
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    mock_port: 18993
+    mock_log: "{{ lookup('ansible.builtin.env', 'TMPDIR') | default('/tmp', true) }}/mock_ztnet.log"
+    zerotier_api_url: "http://127.0.0.1:{{ mock_port }}"
+    zerotier_api_accesstoken: "test-token"
+    zerotier_api_panel: ztnet
+    zerotier_api_delegate: localhost
+    zerotier_network_id: "9c187a1595b03794"
+    zerotier_member_register_short_hostname: false
+    zerotier_authorize_member: true
+  tasks:
+    - name: Remove the request log of a previous run
+      ansible.builtin.file:
+        path: "{{ mock_log }}"
+        state: absent
+
+    - name: Start the mock ZTNET API
+      ansible.builtin.command: "python3 {{ playbook_dir }}/mock_ztnet.py {{ mock_port }} {{ zerotier_api_accesstoken }} {{ mock_log }}"
+      async: 120
+      poll: 0
+      changed_when: false
+
+    - name: Wait for the mock ZTNET API
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: "{{ mock_port }}"
+        timeout: 15
+
+    - name: Simulate a node that has not joined the network yet
+      ansible.builtin.set_fact:
+        ansible_local:
+          zerotier:
+            node_id: "abcdef0123"
+            networks: {}
+
+    - name: Run the tests, then stop the mock
+      block:
+        - name: Authorize through the network API
+          ansible.builtin.include_tasks: ../../tasks/authorize_node.yml
+          vars:
+            zerotier_ztnet_org_id: ""
+
+        - name: Authorize through the organization API
+          ansible.builtin.include_tasks: ../../tasks/authorize_node.yml
+          vars:
+            zerotier_ztnet_org_id: "cmkh4jjxj0004pj013k1s3y5y"
+
+        - name: Read the request log
+          ansible.builtin.slurp:
+            src: "{{ mock_log }}"
+          register: mock_requests
+
+        # uri fails on anything but 200, and the skipped block of each run overwrites
+        # auth_apiresult, so the request log of the mock is what gets checked.
+        - name: Check both POSTs hit the member paths directly, with no redirect
+          ansible.builtin.assert:
+            that:
+              - (mock_requests.content | b64decode).splitlines() == expected
+          vars:
+            expected:
+              - "POST /api/v1/network/9c187a1595b03794/member/abcdef0123 200"
+              - "POST /api/v1/org/cmkh4jjxj0004pj013k1s3y5y/network/9c187a1595b03794/member/abcdef0123 200"
+
+      always:
+        - name: Stop the mock ZTNET API
+          ansible.builtin.uri:
+            url: "http://127.0.0.1:{{ mock_port }}/__shutdown"
+          failed_when: false

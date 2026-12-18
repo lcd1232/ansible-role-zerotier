@@ -42,7 +42,7 @@
 - block:
   - name: Authorize new members to network (ZTNET)
     uri:
-      url: "{{ zerotier_api_url }}/api/v1/network/{{ zerotier_network_id }}/member/{{ ansible_local['zerotier']['node_id'] }}/"
+      url: "{{ zerotier_api_url }}/api/v1/network/{{ zerotier_network_id }}/member/{{ ansible_local['zerotier']['node_id'] }}"
       method: POST
       headers:
         x-ztnet-auth: "{{ zerotier_api_accesstoken }}"
@@ -73,7 +73,7 @@
 - block:
   - name: Authorize new members to network (ZTNET Organization)
     uri:
-      url: "{{ zerotier_api_url }}/api/v1/org/{{ zerotier_ztnet_org_id }}/network/{{ zerotier_network_id }}/member/{{ ansible_local['zerotier']['node_id'] }}/"
+      url: "{{ zerotier_api_url }}/api/v1/org/{{ zerotier_ztnet_org_id }}/network/{{ zerotier_network_id }}/member/{{ ansible_local['zerotier']['node_id'] }}"
       method: POST
       headers:
         x-ztnet-auth: "{{ zerotier_api_accesstoken }}"
